@@ -1,0 +1,58 @@
+name: Auto Post YT Shorts to FB Reels
+
+on:
+  schedule:
+    # বাংলাদেশ সময় (UTC+6) অনুযায়ী সকাল ১০টা, বিকাল ৪টা এবং রাত ১০টায় চলবে (দিনে ৩ বার)
+    # চাইলে ২ বার বা ৪ বার করার জন্য সংখ্যাগুলো বদলাতে পারেন (UTC সময়ে)
+    - cron: '0 4,10,16 * * *'
+  workflow_dispatch: # ম্যানুয়ালি টেস্ট করার জন্য Run বাটন
+
+permissions:
+  contents: write # uploaded_videos.txt আপডেট করে পুশ করার জন্য জরুরি
+
+jobs:
+  run-automation:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Setup Deno (yt-dlp JS runtime)
+        uses: denoland/setup-deno@v2
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          pip install --upgrade pip
+          pip install -U -r requirements.txt
+
+      - name: Setup YouTube Cookies (if provided)
+        env:
+          YT_COOKIES: ${{ secrets.YT_COOKIES }}
+        run: |
+          if [ -n "$YT_COOKIES" ]; then
+            printf "%s" "$YT_COOKIES" > cookies.txt
+          fi
+
+      - name: Run automation script
+        env:
+          YT_CHANNEL_URL: ${{ secrets.YT_CHANNEL_URL }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}
+        run: python main.py
+
+      - name: Clean up & Save history
+        if: always()
+        run: |
+          rm -f cookies.txt *.mp4
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add uploaded_videos.txt
+          git diff --staged --quiet || (git commit -m "Auto: Update uploaded videos history" && git push)
