@@ -29,7 +29,8 @@ def save_uploaded_id(video_id):
 
 
 def get_shorts_url(url):
-    url = url.rstrip("/")
+    # লিংকের শেষে ?si=... থাকলে তা বাদ দিয়ে পরিষ্কার /shorts লিংক তৈরি করবে
+    url = url.split("?")[0].rstrip("/")
     if not url.endswith("/shorts"):
         url += "/shorts"
     return url
@@ -39,6 +40,7 @@ def fetch_next_short(channel_url, uploaded_ids):
     ydl_opts = {
         "extract_flat": True,
         "playlistend": 25,  # সর্বশেষ ২৫টি শর্টস চেক করবে
+        "remote_components": ["ejs:github"],
         "quiet": True,
     }
     if os.path.exists(COOKIES_FILE) and os.path.getsize(COOKIES_FILE) > 0:
@@ -48,7 +50,6 @@ def fetch_next_short(channel_url, uploaded_ids):
         info = ydl.extract_info(get_shorts_url(channel_url), download=False)
         entries = info.get("entries", [])
 
-    # পুরনো থেকে নতুনের ক্রমে অথবা প্রথম আন-আপলোডেড ভিডিওটি নেবে
     for entry in entries:
         vid_id = entry.get("id")
         if vid_id and vid_id not in uploaded_ids:
@@ -60,9 +61,10 @@ def download_short(video_id):
     video_url = f"https://www.youtube.com/shorts/{video_id}"
     ydl_opts = {
         # Facebook Reels-এর জন্য H.264 MP4 + AAC অডিও সবচেয়ে ভালো
-        "format": "bestvideo[ext=mp4][vcodec^=avc1]+bestaudio[ext=m4a]/best[ext=mp4]/best",
+        "format": "bestvideo[ext=mp4][vcodec^=avc1]+bestaudio[ext=m4a]/bestvideo[ext=mp4]+bestaudio/best[ext=mp4]/best",
         "outtmpl": VIDEO_FILE,
         "merge_output_format": "mp4",
+        "remote_components": ["ejs:github"],
         "quiet": False,
     }
     if os.path.exists(COOKIES_FILE) and os.path.getsize(COOKIES_FILE) > 0:
@@ -80,7 +82,7 @@ def download_short(video_id):
         ydl.download([video_url])
         return {
             "title": info.get("title", ""),
-            "description": info.get("description", "")[:500],
+            "description": (info.get("description") or "")[:500],
         }
 
 
@@ -127,7 +129,7 @@ def upload_to_facebook_reels(video_path, caption):
     file_size = os.path.getsize(video_path)
     print(f"FB সেশন শুরু হয়েছে। Video ID: {fb_video_id}, Size: {file_size} bytes")
 
-    # ধাপ ২: ভিডিও ফাইল আপলোড করা (এখানে অবশ্যই OAuth হেডার ব্যবহার করতে হবে)
+    # ধাপ ২: ভিডিও ফাইল আপলোড করা
     with open(video_path, "rb") as video_file:
         upload_resp = requests.post(
             upload_url,
