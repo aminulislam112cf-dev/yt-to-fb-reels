@@ -1,10 +1,6 @@
 name: Auto Post YT Shorts to FB Reels
 
 on:
-  schedule:
-    # বাংলাদেশ সময় (UTC+6) অনুযায়ী সকাল ১০টা, বিকাল ৪টা এবং রাত ১০টায় চলবে (দিনে ৩ বার)
-    # চাইলে ২ বার বা ৪ বার করার জন্য সংখ্যাগুলো বদলাতে পারেন (UTC সময়ে)
-    - cron: '0 4,10,16 * * *'
   workflow_dispatch: # ম্যানুয়ালি টেস্ট করার জন্য Run বাটন
 
 permissions:
