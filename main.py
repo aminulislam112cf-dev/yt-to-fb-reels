@@ -29,7 +29,6 @@ def save_uploaded_id(video_id):
 
 
 def get_shorts_url(url):
-    # লিংকের শেষে ?si=... থাকলে তা বাদ দিয়ে পরিষ্কার /shorts লিংক তৈরি করবে
     url = url.split("?")[0].rstrip("/")
     if not url.endswith("/shorts"):
         url += "/shorts"
@@ -39,7 +38,7 @@ def get_shorts_url(url):
 def fetch_next_short(channel_url, uploaded_ids):
     ydl_opts = {
         "extract_flat": True,
-        "playlistend": 25,  # সর্বশেষ ২৫টি শর্টস চেক করবে
+        "playlistend": 25,
         "remote_components": ["ejs:github"],
         "quiet": True,
     }
@@ -60,7 +59,6 @@ def fetch_next_short(channel_url, uploaded_ids):
 def download_short(video_id):
     video_url = f"https://www.youtube.com/shorts/{video_id}"
     ydl_opts = {
-        # Facebook Reels-এর জন্য H.264 MP4 + AAC অডিও সবচেয়ে ভালো
         "format": "bestvideo[ext=mp4][vcodec^=avc1]+bestaudio[ext=m4a]/bestvideo[ext=mp4]+bestaudio/best[ext=mp4]/best",
         "outtmpl": VIDEO_FILE,
         "merge_output_format": "mp4",
@@ -74,7 +72,6 @@ def download_short(video_id):
         info = ydl.extract_info(video_url, download=False)
         duration = info.get("duration") or 0
 
-        # Facebook Reels API-তে ভিডিওর দৈর্ঘ্য ৩ থেকে ৯০ সেকেন্ডের মধ্যে হতে হয়
         if duration < 3 or duration > 90:
             print(f"ভিডিও {video_id}-এর দৈর্ঘ্য {duration} সেকেন্ড (Reels লিমিট: ৩-৯০ সেকেন্ড)। স্কিপ করা হচ্ছে।")
             return None
@@ -91,11 +88,11 @@ def generate_caption(title, description):
         return title
 
     prompt = (
-        "তুমি একজন দক্ষ সোশ্যাল মিডিয়া কনটেন্ট ক্রিয়েটর। নিচের ইউটিউব শর্ট ভিডিওর টাইটেল ও বিবরণ দেখে "
-        "ফেসবুক রিলস (Facebook Reels)-এর জন্য একটি আকর্ষণীয়, সংক্ষিপ্ত এবং এনগেজিং ক্যাপশন বাংলায় লিখে দাও। "
-        "শেষে ৩-৫টি প্রাসঙ্গিক হ্যাশট্যাগ দেবে। কোনো ভূমিকা বা অতিরিক্ত ব্যাখ্যা লিখবে না, শুধু ক্যাপশনটি দেবে।\n\n"
-        f"টাইটেল: {title}\n"
-        f"বিবরণ: {description}"
+        "You are an expert social media content creator. Based on the YouTube Short title and description below, "
+        "write a catchy, short, and engaging Facebook Reels caption in English. "
+        "Include 3-5 relevant hashtags at the end. Do not write any intro, labels, or extra explanation—return only the final caption.\n\n"
+        f"Title: {title}\n"
+        f"Description: {description}"
     )
 
     try:
@@ -114,7 +111,6 @@ def generate_caption(title, description):
 def upload_to_facebook_reels(video_path, caption):
     base_url = f"https://graph.facebook.com/{FB_API_VERSION}/{FB_PAGE_ID}/video_reels"
 
-    # ধাপ ১: আপলোড সেশন শুরু করা
     start_resp = requests.post(
         base_url,
         data={"upload_phase": "start", "access_token": FB_ACCESS_TOKEN},
@@ -129,7 +125,6 @@ def upload_to_facebook_reels(video_path, caption):
     file_size = os.path.getsize(video_path)
     print(f"FB সেশন শুরু হয়েছে। Video ID: {fb_video_id}, Size: {file_size} bytes")
 
-    # ধাপ ২: ভিডিও ফাইল আপলোড করা
     with open(video_path, "rb") as video_file:
         upload_resp = requests.post(
             upload_url,
@@ -146,7 +141,6 @@ def upload_to_facebook_reels(video_path, caption):
         raise RuntimeError(f"FB File Upload ব্যর্থ: {upload_resp.text}")
     print("ভিডিও আপলোড সম্পন্ন হয়েছে।")
 
-    # ধাপ ৩: Reel পাবলিশ করা
     finish_resp = requests.post(
         base_url,
         data={
@@ -181,7 +175,6 @@ def main():
     meta = download_short(vid_id)
 
     if meta is None:
-        # ৩-৯০ সেকেন্ডের বাইরে হলে হিস্ট্রিতে সেভ করে স্কিপ করবে যাতে আটকে না থাকে
         save_uploaded_id(vid_id)
         return
 
